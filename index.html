@@ -97,20 +97,20 @@ R.domElement.onclick=()=>{if(!document.pointerLockElement)return R.domElement.re
 $('flat').onclick=()=>{audio();$('ui').hidden=true;R.domElement.requestPointerLock()};
 $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']});await R.xr.setSession(s);$('ui').hidden=true}catch(e){say('VR needs a headset browser and an https address')}};
 rig.position.set(0,0,0);cam.rotation.y=Math.PI;
-let turned=false,grounded=false;
+let turned=false,grounded=false;const trail=[];
 function move(dt){const xr=R.xr.isPresenting;
  if(!xr){const f=(key.KeyW?1:0)-(key.KeyS?1:0),s=(key.KeyD?1:0)-(key.KeyA?1:0),y=cam.rotation.y,sp=3.2*cfg.sens;
   vel.x=(-Math.sin(y)*f+Math.cos(y)*s)*sp;vel.z=(-Math.cos(y)*f-Math.sin(y)*s)*sp;cam.position.set(0,key.KeyC?.6:1.5,0);if(key.Space&&grounded)vel.y=4.5}
  let n=0;const sum=V();
  if(xr)for(const h of hands){const j=h.x.joints&&h.x.joints.wrist,src=j&&j.visible&&h.src&&h.src.hand?j:h.c;
-  const t=src.position.clone().applyAxisAngle(UP,rig.rotation.y).add(rig.position);
+  const sh=headPos();sh.y-=.25;const t=src.position.clone().applyAxisAngle(UP,rig.rotation.y).add(rig.position).sub(sh).multiplyScalar(1.45).add(sh);
   if(h.a){const d=t.clone().sub(h.a);if(!h.grip&&(d.dot(h.n)>.04||d.length()>.6))h.a=null}
   if(!h.a){const p=t.clone(),nn=push(p,.07);if(nn||(h.grip&&push(t.clone(),.14))){h.a=p;h.n.copy(nn||UP);tone(p,140,.06,'triangle',.15)}}
   if(h.a){sum.add(h.a.clone().sub(t));n++}
   h.m.position.copy(h.a||t);src.getWorldQuaternion(h.m.quaternion)}
  else hands.forEach((h,i)=>{h.m.position.copy(cam.localToWorld(V(i?.3:-.3,-.4,-.5)))});
- if(n){sum.divideScalar(n);rig.position.add(sum);vel.copy(sum).divideScalar(dt).multiplyScalar(cfg.sens).clampLength(0,6.5)}
- else{vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt)}
+ if(n){sum.divideScalar(n);rig.position.add(sum);vel.copy(sum).divideScalar(dt).clampLength(0,8);trail.push(vel.clone());if(trail.length>8)trail.shift()}
+ else{if(trail.length){const best=trail.sort((a,b)=>b.lengthSq()-a.lengthSq()).slice(0,4);vel.set(0,0,0);best.forEach(v=>vel.addScaledVector(v,1/best.length));vel.multiplyScalar(1.15*cfg.sens).clampLength(0,6.5);trail.length=0}vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt)}
  grounded=false;const h=headPos(),eye=cam.position.y;
  for(const[off,r]of[[0,.18],[Math.max(0,eye-.23),.22]]){const p=h.clone();p.y-=off;const q=p.clone(),nn=push(q,r);if(nn){rig.position.add(q.sub(p));h.add(q);h.copy(headPos());const into=vel.dot(nn);if(into<0)vel.addScaledVector(nn,-into);if(nn.y>.7){grounded=true;vel.x*=.85;vel.z*=.85}}}
  if(rig.position.y<-3)respawn();
